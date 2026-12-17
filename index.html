@@ -1,0 +1,20 @@
+<html>
+<head>
+<title>ATF Warmup - Endwell Todo</title>
+<style>body{font-family:sans-serif;padding:20px}li{padding:10px;border:1px solid #ddd;margin:5px} .done{text-decoration:line-through;color:green}</style>
+</head>
+<body>
+<h1>ATF Warmup - My Todo List</h1>
+<p>Test Account: Email: test@atf.com / Password: test1234</p>
+<input id="newTask" placeholder="Add new task">
+<button onclick="addTask()">Add</button>
+<ul id="list"></ul>
+<script>
+let tasks=[{text:"Learn GitHub",done:true},{text:"Finish ATF Warmup",done:false}];
+function show(){let l=document.getElementById('list');l.innerHTML='';tasks.forEach((t,i)=>{let li=document.createElement('li');li.innerHTML=(t.done?'✅ ':'⬜ ')+t.text+' <button onclick="toggle('+i+')">'+(t.done?'Undo':'Complete')+'</button>';if(t.done)li.className='done';l.appendChild(li)})}
+function toggle(i){tasks[i].done=!tasks[i].done;show()}
+function addTask(){let v=document.getElementById('newTask').value;if(v){tasks.push({text:v,done:false});document.getElementById('newTask').value='';show()}}
+show();
+</script>
+</body>
+</html>
