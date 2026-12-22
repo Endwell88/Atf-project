@@ -1,20 +1,72 @@
+<!DOCTYPE html>
 <html>
 <head>
-<title>ATF Warmup - Endwell Todo</title>
-<style>body{font-family:sans-serif;padding:20px}li{padding:10px;border:1px solid #ddd;margin:5px} .done{text-decoration:line-through;color:green}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atf Todo</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial;max-width:500px;margin:auto;padding:20px}
+input,button{padding:12px;margin:5px 0;width:100%;box-sizing:border-box}
+li{margin:10px 0}
+.done{text-decoration:line-through}
+</style>
 </head>
 <body>
-<h1>ATF Warmup - My Todo List</h1>
-<p>Test Account: Email: test@atf.com / Password: test1234</p>
-<input id="newTask" placeholder="Add new task">
-<button onclick="addTask()">Add</button>
+<h2>Atf Todo</h2>
+<div id="auth">
+<input id="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="signUp()">Sign Up</button>
+<button onclick="signIn()">Login</button>
+</div>
+<div id="app" style="display:none">
+<input id="title" placeholder="New todo">
+<button onclick="addTodo()">Add Todo</button>
 <ul id="list"></ul>
+<button onclick="signOut()">Logout</button>
+</div>
 <script>
-let tasks=[{text:"Learn GitHub",done:true},{text:"Finish ATF Warmup",done:false}];
-function show(){let l=document.getElementById('list');l.innerHTML='';tasks.forEach((t,i)=>{let li=document.createElement('li');li.innerHTML=(t.done?'✅ ':'⬜ ')+t.text+' <button onclick="toggle('+i+')">'+(t.done?'Undo':'Complete')+'</button>';if(t.done)li.className='done';l.appendChild(li)})}
-function toggle(i){tasks[i].done=!tasks[i].done;show()}
-function addTask(){let v=document.getElementById('newTask').value;if(v){tasks.push({text:v,done:false});document.getElementById('newTask').value='';show()}}
-show();
+const supabaseClient = supabase.createClient(
+'https://jdhqvescrdlfheldbxnw.supabase.co',
+'sb_publishable__QE_MgLCAflDyg6w7bdn1Q_kEiKgDQT'
+);
+let user;
+async function checkUser(){
+ const {data}=await supabaseClient.auth.getUser();
+ user=data.user;
+ document.getElementById('auth').style.display=user?'none':'block';
+ document.getElementById('app').style.display=user?'block':'none';
+ if(user) loadTodos();
+}
+async function signUp(){
+ const {error}=await supabaseClient.auth.signUp({email:email.value,password:password.value});
+ alert(error?error.message:'Account created. Now login.');
+}
+async function signIn(){
+ const {error}=await supabaseClient.auth.signInWithPassword({email:email.value,password:password.value});
+ if(error) alert(error.message); else checkUser();
+}
+async function signOut(){await supabaseClient.auth.signOut();checkUser();}
+async function loadTodos(){
+ const {data,error}=await supabaseClient.from('todos').select('*').order('created_at',{ascending:false});
+ if(error) return alert(error.message);
+ list.innerHTML=data.map(t=>`<li class="${t.is_completed?'done':''}">
+ <input type="checkbox" style="width:auto" ${t.is_completed?'checked':''} onchange="toggleTodo('${t.id}',this.checked)">
+ ${t.title}
+ <button style="width:auto" onclick="deleteTodo('${t.id}')">Delete</button></li>`).join('');
+}
+async function addTodo(){
+ if(!title.value) return;
+ const {error}=await supabaseClient.from('todos').insert({title:title.value,user_id:user.id});
+ if(error) alert(error.message); else {title.value='';loadTodos();}
+}
+async function toggleTodo(id,val){
+ await supabaseClient.from('todos').update({is_completed:val}).eq('id',id);loadTodos();
+}
+async function deleteTodo(id){
+ await supabaseClient.from('todos').delete().eq('id',id);loadTodos();
+}
+checkUser();
 </script>
 </body>
 </html>
