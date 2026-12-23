@@ -50,8 +50,8 @@ async function signOut(){await supabaseClient.auth.signOut();checkUser();}
 async function loadTodos(){
  const {data,error}=await supabaseClient.from('todos').select('*').order('created_at',{ascending:false});
  if(error) return alert(error.message);
- list.innerHTML=data.map(t=>`<li class="${t.is_completed?'done':''}">
- <input type="checkbox" style="width:auto" ${t.is_completed?'checked':''} onchange="toggleTodo('${t.id}',this.checked)">
+ list.innerHTML=data.map(t=>`<li class="${t.is_complete? 'done':''}">
+ <input type="checkbox" style="width:auto" ${t.is_complete? 'checked':''} onchange="toggleTodo('${t.id}',this.checked)">
  ${t.title}
  <button style="width:auto" onclick="deleteTodo('${t.id}')">Delete</button></li>`).join('');
 }
@@ -61,7 +61,7 @@ async function addTodo(){
  if(error) alert(error.message); else {title.value='';loadTodos();}
 }
 async function toggleTodo(id,val){
- await supabaseClient.from('todos').update({is_completed:val}).eq('id',id);loadTodos();
+ await supabaseClient.from('todos').update({is_complete :val}).eq('id',id);loadTodos();
 }
 async function deleteTodo(id){
  await supabaseClient.from('todos').delete().eq('id',id);loadTodos();
