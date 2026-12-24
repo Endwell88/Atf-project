@@ -77,7 +77,7 @@ async function addTodo(){
 async function toggleTodo(id,val){
  await supabaseClient.from('todos').update({is_complete :val}).eq('id',id);loadTodos();
 }
-async function deleteTodo(id){
+async function deleteTodo(id){alert(id);
 setTimeout(loadTodos,5000);
  await supabaseClient.from('todos').delete().eq('id',id);loadTodos();
 }
