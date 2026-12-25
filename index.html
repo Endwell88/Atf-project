@@ -1,85 +1,175 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atf Todo</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{font-family:Arial;max-width:500px;margin:auto;padding:20px}
-input,button{padding:12px;margin:5px 0;width:100%;box-sizing:border-box}
-input{width:100%;box-sizing:border-box;display:block} {margin:10px 0}input[type="text"]{width:100%!important}
- li{display:flex;align-items:center;gap:10px}
-
- li button{background:#dc2626;margin-left:auto}
-
-
-
-
-.done span{text-decoration:line-through}
 html{background:#0f172a}
-body{background:white;border-radius:16px;padding:24px;margin-top:30px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+body{font-family:Arial;max-width:500px;margin:30px auto;padding:24px;background:white;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 h2{color:#0f172a;text-align:center}
-input{border:2px solid #e2e8f0;border-radius:10px;width:100%}
-button{background:#16a34a;color:white;border:none;border-radius:10px;font-weight:bold}
+input,button,select{padding:12px;margin:5px 0;width:100%;box-sizing:border-box;border-radius:10px}
+input,select{border:2px solid #e2e8f0}
+button{background:#16a34a;color:white;border:none;font-weight:bold;cursor:pointer}
+.row{display:flex;gap:8px}.row button{width:auto;flex:1}
+.danger{background:#dc2626}.grey{background:#475569}.blue{background:#2563eb}
 ul{padding:0}
-li{background:#f1f5f9;padding:12px;border-radius:10px;list-style:none}
-.done{color:#94a3b8}
- </style> </head>
+li{background:#f1f5f9;padding:12px;border-radius:10px;list-style:none;display:flex;align-items:center;gap:8px;margin:8px 0}
+li span{flex:1;word-break:break-word}
+li button{width:auto;padding:8px}
+.done span{text-decoration:line-through;color:#94a3b8}
+#msg{color:#dc2626;min-height:20px;text-align:center}
+label{font-weight:bold}
+</style>
+</head>
 <body>
 <h2>Atf Todo</h2>
+<p id="msg"></p>
+
 <div id="auth">
-<input id="email" placeholder="Email">
+<input id="email" type="email" placeholder="Email">
 <input id="password" type="password" placeholder="Password">
 <button onclick="signUp()">Sign Up</button>
-<button onclick="signIn()">Login</button>
+<button class="blue" onclick="signIn()">Login</button>
 </div>
+
 <div id="app" style="display:none">
+<label for="listSelect">My Lists</label>
+<select id="listSelect" onchange="render()"></select>
+<input id="newList" placeholder="New list name">
+<button onclick="createList()">Create List</button>
+<div class="row">
+<button class="blue" onclick="renameList()">Rename List</button>
+<button class="danger" onclick="deleteList()">Delete List</button>
+</div>
+<hr>
 <input id="title" placeholder="New todo">
 <button onclick="addTodo()">Add Todo</button>
 <ul id="list"></ul>
-<button onclick="signOut()">Logout</button>
+<p id="empty"></p>
+<button class="grey" onclick="signOut()">Logout</button>
 </div>
+
 <script>
 const supabaseClient = supabase.createClient(
 'https://jdhqvescrdlfheldbxnw.supabase.co',
 'sb_publishable__QE_MgLCAflDyg6w7bdn1Q_kEiKgDQT'
 );
-let user;
+let user=null, todos=[];
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function showMsg(t){$('msg').textContent=t||''}
+function parse(t){
+ if(t.title.startsWith('__LIST__::')) return {list:t.title.slice(10),text:'',marker:true};
+ let i=t.title.indexOf('::');
+ return i>0?{list:t.title.slice(0,i),text:t.title.slice(i+2)}:{list:'Personal',text:t.title};
+}
 async function checkUser(){
  const {data}=await supabaseClient.auth.getUser();
  user=data.user;
- document.getElementById('auth').style.display=user?'none':'block';
- document.getElementById('app').style.display=user?'block':'none';
+ $('auth').style.display=user?'none':'block';
+ $('app').style.display=user?'block':'none';
  if(user) loadTodos();
 }
 async function signUp(){
- const {error}=await supabaseClient.auth.signUp({email:email.value,password:password.value});
- alert(error?error.message:'Account created. Now login.');
+ showMsg('Creating account...');
+ const {error}=await supabaseClient.auth.signUp({email:$('email').value.trim(),password:$('password').value});
+ showMsg(error?error.message:'Account created. Now login.');
 }
 async function signIn(){
- const {error}=await supabaseClient.auth.signInWithPassword({email:email.value,password:password.value});
- if(error) alert(error.message); else checkUser();
+ showMsg('Logging in...');
+ const {error}=await supabaseClient.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
+ if(error) showMsg(error.message); else {showMsg('');checkUser();}
 }
 async function signOut(){await supabaseClient.auth.signOut();checkUser();}
 async function loadTodos(){
- const {data,error}=await supabaseClient.from('todos').select('*').order('created_at',{ascending:false});
- if(error) return alert(error.message);
- list.innerHTML=data.map(t=>`<li class="${t.is_complete? 'done':''}">
- <input type="checkbox" style="width:auto" ${t.is_complete? 'checked':''} onchange="toggleTodo('${t.id}',this.checked)">
- ${t.title}
- <button style="width:auto" onclick="deleteTodo('${t.id}')">Delete</button></li>`).join('');
+ showMsg('Loading...');
+ const {data,error}=await supabaseClient.from('todos').select('*').eq('user_id',user.id).order('created_at',{ascending:true});
+ if(error) return showMsg(error.message);
+ todos=data; showMsg(''); render();
+}
+function listNames(){
+ let names=[...new Set(todos.map(t=>parse(t).list))];
+ if(!names.includes('Personal')) names.unshift('Personal');
+ return names;
+}
+function render(){
+ let current=$('listSelect').value||'Personal';
+ let names=listNames();
+ if(!names.includes(current)) current=names[0];
+ $('listSelect').innerHTML=names.map(n=>`<option ${n===current?'selected':''}>${esc(n)}</option>`).join('');
+ let items=todos.filter(t=>{let p=parse(t);return !p.marker&&p.list===current});
+ $('empty').textContent=items.length?'':'No todos in this list yet.';
+ $('list').innerHTML=items.map(t=>{let p=parse(t);return `<li class="${t.is_complete?'done':''}">
+ <input type="checkbox" style="width:auto" ${t.is_complete?'checked':''} onchange="toggleTodo('${t.id}',this.checked)">
+ <span>${esc(p.text)}</span>
+ <button class="blue" onclick="editTodo('${t.id}')">Edit</button>
+ <button class="danger" onclick="deleteTodo('${t.id}')">Delete</button></li>`}).join('');
+}
+async function createList(){
+ let name=$('newList').value.trim();
+ if(!name) return showMsg('List name cannot be empty.');
+ if(name.includes('::')) return showMsg('List name cannot contain ::');
+ if(listNames().some(n=>n.toLowerCase()===name.toLowerCase())) return showMsg('That list already exists.');
+ const {error}=await supabaseClient.from('todos').insert({title:'__LIST__::'+name,user_id:user.id});
+ if(error) return showMsg(error.message);
+ $('newList').value=''; await loadTodos(); $('listSelect').value=name; render();
+}
+async function renameList(){
+ let old=$('listSelect').value;
+ let name=prompt('Rename list',old);
+ if(name===null) return;
+ name=name.trim();
+ if(!name) return showMsg('List name cannot be empty.');
+ if(name.includes('::')) return showMsg('List name cannot contain ::');
+ if(listNames().some(n=>n!==old&&n.toLowerCase()===name.toLowerCase())) return showMsg('That list already exists.');
+ for(let t of todos.filter(t=>parse(t).list===old)){
+   let p=parse(t);
+   let title=p.marker?'__LIST__::'+name:name+'::'+p.text;
+   const {error}=await supabaseClient.from('todos').update({title}).eq('id',t.id);
+   if(error) return showMsg(error.message);
+ }
+ if(!todos.some(t=>parse(t).marker&&parse(t).list===old)){
+   await supabaseClient.from('todos').insert({title:'__LIST__::'+name,user_id:user.id});
+ }
+ await loadTodos(); $('listSelect').value=name; render();
+}
+async function deleteList(){
+ let name=$('listSelect').value;
+ if(!confirm('Delete list "'+name+'" and all its todos?')) return;
+ for(let t of todos.filter(t=>parse(t).list===name)){
+   const {error}=await supabaseClient.from('todos').delete().eq('id',t.id);
+   if(error) return showMsg(error.message);
+ }
+ loadTodos();
 }
 async function addTodo(){
- if(!title.value) return;
- const {error}=await supabaseClient.from('todos').insert({title:title.value,user_id:user.id});
- if(error) alert(error.message); else {title.value='';loadTodos();}
+ let text=$('title').value.trim(), list=$('listSelect').value;
+ if(!text) return showMsg('Todo cannot be empty.');
+ if(todos.some(t=>{let p=parse(t);return !p.marker&&p.list===list&&p.text.toLowerCase()===text.toLowerCase()}))
+   return showMsg('That todo already exists in this list.');
+ const {error}=await supabaseClient.from('todos').insert({title:list+'::'+text,user_id:user.id});
+ if(error) return showMsg(error.message);
+ $('title').value=''; loadTodos();
+}
+async function editTodo(id){
+ let t=todos.find(x=>x.id===id), p=parse(t);
+ let text=prompt('Edit todo',p.text);
+ if(text===null) return;
+ text=text.trim();
+ if(!text) return showMsg('Todo cannot be empty.');
+ if(todos.some(x=>x.id!==id&&!parse(x).marker&&parse(x).list===p.list&&parse(x).text.toLowerCase()===text.toLowerCase()))
+   return showMsg('That todo already exists in this list.');
+ const {error}=await supabaseClient.from('todos').update({title:p.list+'::'+text}).eq('id',id);
+ if(error) showMsg(error.message); else loadTodos();
 }
 async function toggleTodo(id,val){
- await supabaseClient.from('todos').update({is_complete :val}).eq('id',id);loadTodos();
+ const {error}=await supabaseClient.from('todos').update({is_complete:val}).eq('id',id);
+ if(error) showMsg(error.message); else loadTodos();
 }
 async function deleteTodo(id){
-setTimeout(loadTodos,1000);
- await supabaseClient.from('todos').delete().eq('id',id);loadTodos();
+ const {error}=await supabaseClient.from('todos').delete().eq('id',id);
+ if(error) showMsg(error.message); else loadTodos();
 }
 checkUser();
 </script>
