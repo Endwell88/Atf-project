@@ -1,28 +1,31 @@
-# Atf Todo
+# ATF Todo
 
-A todo app built with HTML, CSS and JavaScript.
+A multi-user to-do list web app with accounts, multiple named lists, and server-side storage.
 
 **Live app:** https://endwell88.github.io/Atf-project/
 
-## How to use
+## Features
+- Sign up, log in, log out, and persistent sessions
+- Create, rename, and delete multiple named lists
+- Add, edit, delete, and complete/uncomplete items
+- Open-item counter for the selected list
+- Each account only sees its own lists and items
 
-1. Open the live app.
-2. Enter an email and password, then tap **Sign Up** to create your account.
-3. Tap **Login** with the same details.
-4. Add a todo, tick it when done, or edit and delete it.
+## Stack
+- Frontend: HTML, CSS, and vanilla JavaScript in index.html
+- Backend: Supabase (managed authentication and Postgres database)
+- Database tables: lists (id, user_id, name) and items (id, user_id, list_id, title, completed)
+- Security: Supabase Auth hashes passwords; Row Level Security policies restrict rows to their owner (user_id = auth.uid()). Only the public anon key is used in the frontend.
+- Hosting: GitHub Pages over HTTPS
 
-Accounts and todos are saved in your browser with localStorage, so use the same browser to see them again. Do not use a real password.
+## Local setup
+1. Clone this repository.
+2. Create a free Supabase project.
+3. Create the lists and items tables above and enable Row Level Security with owner-only policies.
+4. Put your Supabase project URL and anon key in index.html where createClient is called.
+5. Serve the folder, for example: python3 -m http.server 8000
+6. Open http://localhost:8000 and sign up with an email and password.
 
-## What I built
-
-- Sign up, login and logout
-- Multiple todo lists, with rename and delete
-- Add, edit, complete and delete todos
-- Data saved in the browser, so it stays after reload
-- Deployed with GitHub Pages
-
-## Built with
-
-- HTML
-- CSS
-- JavaScript
+## Known issues
+- Email confirmation may be required by Supabase Auth settings before first login.
+- The UI is intentionally minimal for the warmup exercise.
