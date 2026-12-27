@@ -29,3 +29,6 @@ A multi-user to-do list web app with accounts, multiple named lists, and server-
 ## Known issues
 - Email confirmation may be required by Supabase Auth settings before first login.
 - The UI is intentionally minimal for the warmup exercise.
+## Test Account
+Email: test@atf.local
+Password: atf1234
