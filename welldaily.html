@@ -1,4 +1,172 @@
 <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WellDaily Naija</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:linear-gradient(180deg,#e8f7ee,#f7fbf8);color:#123524}
+.wrap{max-width:520px;margin:auto;padding:18px}
+.card{background:#fff;border-radius:22px;padding:20px;margin:14px 0;box-shadow:0 8px 24px rgba(0,80,40,.12)}
+h1{color:#078647;margin:6px 0}
+h2{margin:4px 0 14px}
+input,select,button{width:100%;padding:14px;margin:7px 0;border-radius:14px;border:1px solid #cfe5d8;font-size:16px}
+button{background:#078647;color:#fff;border:0;font-weight:bold;cursor:pointer}
+button.alt{background:#e8f7ee;color:#078647}
+label{font-size:14px;font-weight:bold}
+.score{font-size:54px;font-weight:bold;color:#078647;text-align:center}
+.center{text-align:center}
+.row{display:flex;gap:10px}
+.pill{flex:1;background:#e8f7ee;border-radius:16px;padding:14px;text-align:center;font-weight:bold}
+.habit{display:flex;gap:10px;align-items:center;padding:10px 0}
+.habit input{width:22px;height:22px}
+.small{color:#5b7566;font-size:14px}
+canvas{width:100%;height:180px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="center">
+<h1>🌿 WellDaily Naija</h1>
+<p class="small">Small small steps, better health every day.</p>
+</div>
+
+<div id="auth" class="card">
+<h2 id="authTitle">Welcome back</h2>
+<input id="name" class="hidden" placeholder="Your name">
+<input id="email" type="email" placeholder="Email address">
+<input id="pass" type="password" placeholder="Password">
+<p id="msg" class="small"></p>
+<button id="authBtn" onclick="auth()">Login</button>
+<button class="alt" onclick="toggleAuth()" id="toggleBtn">New here? Create account</button>
+</div>
+
+<div id="app" class="hidden">
+<div class="card center">
+<p class="small">Hello,</p>
+<h2 id="hello"></h2>
+<div class="score" id="score">--</div>
+<p><b>Wellness Score / 100</b></p>
+<div class="row">
+<div class="pill">🔥 <span id="streak">0</span><br><span class="small">Day streak</span></div>
+<div class="pill">✅ <span id="total">0</span><br><span class="small">Check-ins</span></div>
+</div>
+</div>
+
+<div class="card">
+<h2>Daily Check-in</h2>
+<label>Sleep hours</label><input id="sleep" type="number" value="7">
+<label>Cups of water</label><input id="water" type="number" value="4">
+<label>Meals today</label><input id="meals" type="number" value="2">
+<label>Exercise minutes</label><input id="exercise" type="number" value="10">
+<label>Mood</label>
+<select id="mood"><option value="5">Great</option><option value="4" selected>Good</option><option value="3">Okay</option><option value="2">Low</option><option value="1">Bad</option></select>
+<label>Stress level</label>
+<select id="stress"><option value="1">Low</option><option value="2">Small</option><option value="3" selected>Medium</option><option value="4">High</option><option value="5">Very high</option></select>
+<button onclick="saveCheckin()">Save Check-in & Get Advice</button>
+<div id="advice"></div>
+</div>
+
+<div class="card">
+<h2>Weekly Progress 📈</h2>
+<canvas id="chart" width="460" height="180"></canvas>
+<div id="history" class="small"></div>
+</div>
+
+<div class="card">
+<h2>Today Habits</h2>
+<div id="habits"></div>
+</div>
+
+<button class="alt" onclick="logout()">Logout</button>
+</div>
+</div>
+
+<script>
+let mode="login", user=null;
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+const users=()=>JSON.parse(localStorage.getItem("welldaily2_users")||"{}");
+const saveUsers=u=>localStorage.setItem("welldaily2_users",JSON.stringify(u));
+
+function toggleAuth(){
+ mode=mode==="login"?"register":"login";
+ $("name").classList.toggle("hidden",mode==="login");
+ $("authTitle").textContent=mode==="login"?"Welcome back":"Create account";
+ $("authBtn").textContent=mode==="login"?"Continue":"Continue";
+ $("toggleBtn").textContent=mode==="login"?"New here? Create account":"Already have account? Login";
+}
+function auth(){
+ let u=users(), e=$("email").value.trim().toLowerCase(), p=$("pass").value;
+ if(!e||p.length<6){$("msg").textContent="Enter email and password of at least 6 characters.";return}
+ if(mode==="register"){
+   if(!$("name").value.trim()){$("msg").textContent="Enter your name.";return}
+   if(u[e]){$("msg").textContent="Account already dey. Login instead.";return}
+   u[e]={name:$("name").value.trim(),pass:btoa(p),checkins:{},habits:{}};
+ }else{
+   if(!u[e]||u[e].pass!==btoa(p)){$("msg").textContent="Email or password no correct, or create account first.";return}
+ }
+ saveUsers(u); localStorage.setItem("welldaily2_session",e); openApp(e);
+}
+function openApp(e){
+ user=e; let u=users()[e];
+ $("auth").classList.add("hidden"); $("app").classList.remove("hidden");
+ $("hello").textContent=u.name;
+ let c=u.checkins[today()];
+ if(c){$("sleep").value=c.sleep;$("water").value=c.water;$("meals").value=c.meals;$("exercise").value=c.exercise;$("mood").value=c.mood;$("stress").value=c.stress;showAdvice(c)}
+ render();
+}
+function saveCheckin(){
+ let c={sleep:+$("sleep").value,water:+$("water").value,meals:+$("meals").value,exercise:+$("exercise").value,mood:+$("mood").value,stress:+$("stress").value};
+ c.score=Math.round(
+  Math.min(c.sleep,8)/8*25 + Math.min(c.water,8)/8*20 +
+  Math.min(c.meals,3)/3*15 + Math.min(c.exercise,30)/30*15 +
+  c.mood/5*15 + (6-c.stress)/5*10
+ );
+ let u=users(); u[user].checkins[today()]=c; saveUsers(u);
+ showAdvice(c); render();
+}
+function showAdvice(c){
+ let a=[];
+ if(c.water<8)a.push("💧 Drink water small-small reach 8 cups today.");
+ if(c.sleep<7)a.push("😴 Try sleep earlier tonight, aim 7 to 8 hours.");
+ if(c.meals<3)a.push("🥗 Add fruit or vegetable to your next meal.");
+ if(c.exercise<20)a.push("🚶 Take a 10-minute walk, e go help body and mind.");
+ if(c.stress>=3)a.push("🧘 Breathe slowly for 2 minutes, relax your shoulders.");
+ if(!a.length)a.push("🎉 You dey do well today. Keep am up, Director!");
+ $("advice").innerHTML="<h3>Your Advice</h3>"+a.map(x=>"<p>"+x+"</p>").join("");
+}
+function render(){
+ let u=users()[user], dates=Object.keys(u.checkins).sort();
+ $("total").textContent=dates.length;
+ $("score").textContent=u.checkins[today()]?u.checkins[today()].score:"--";
+ let streak=0,d=new Date();
+ while(u.checkins[d.toISOString().slice(0,10)]){streak++;d.setDate(d.getDate()-1)}
+ $("streak").textContent=streak;
+ $("history").innerHTML=dates.slice(-7).map(x=>"<p>"+x+": <b>"+u.checkins[x].score+"/100</b></p>").join("")||"No check-in yet.";
+ drawChart(dates.slice(-7).map(x=>u.checkins[x].score));
+ let habits=["Drink water","Walk 10 minutes","Eat fruit or vegetable","Sleep early"];
+ let saved=u.habits[today()]||{};
+ $("habits").innerHTML=habits.map(h=>'<label class="habit"><input type="checkbox" '+(saved[h]?"checked":"")+' onchange="tick(\''+h+'\',this.checked)"> '+h+'</label>').join("");
+}
+function tick(h,v){let u=users();u[user].habits[today()]=u[user].habits[today()]||{};u[user].habits[today()][h]=v;saveUsers(u)}
+function drawChart(data){
+ let ctx=$("chart").getContext("2d");ctx.clearRect(0,0,460,180);
+ ctx.strokeStyle="#d7eadf";for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(30,20+i*35);ctx.lineTo(440,20+i*35);ctx.stroke()}
+ if(!data.length)return;
+ ctx.strokeStyle="#078647";ctx.lineWidth=4;ctx.beginPath();
+ data.forEach((v,i)=>{let x=data.length===1?235:40+i*(400/(data.length-1)),y=160-v*1.4;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+ ctx.stroke();
+ data.forEach((v,i)=>{let x=data.length===1?235:40+i*(400/(data.length-1)),y=160-v*1.4;ctx.fillStyle="#078647";ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();ctx.fillText(v,x-8,y-12)});
+}
+function logout(){localStorage.removeItem("welldaily2_session");location.reload()}
+let s=localStorage.getItem("welldaily2_session");
+if(s&&users()[s])openApp(s);
+</script>
+</body>
+</html> html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WellDaily Naija</title>
